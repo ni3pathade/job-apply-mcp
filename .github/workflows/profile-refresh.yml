@@ -1,0 +1,145 @@
+# Refreshes the Naukri and LinkedIn profiles once a day at a random time.
+#
+# The workflow wakes up every hour. For each portal, refresh/schedule.py works
+# out today's random time (from the private REFRESH_SEED secret) and the first
+# run after that time does the refresh. A cache entry then marks the portal as
+# done for the day, so it is tried at most once per day, even if it fails.
+#
+# Setup: see GITHUB_ACTIONS_SETUP.md.
+
+name: Daily profile refresh
+
+on:
+  schedule:
+    - cron: "23 * * * *"
+  workflow_dispatch:
+    inputs:
+      force:
+        description: "Run now, ignoring today's random time and the once-a-day limit"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: profile-refresh
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    strategy:
+      fail-fast: false
+      matrix:
+        platform: [naukri, linkedin]
+
+    steps:
+      - name: Is this portal enabled?
+        id: enabled
+        env:
+          PLATFORMS: ${{ vars.REFRESH_PLATFORMS || 'naukri,linkedin' }}
+        run: |
+          list=",${PLATFORMS// /},"
+          if [[ "$list" == *",${{ matrix.platform }},"* ]]; then
+            echo "on=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "${{ matrix.platform }} is not in REFRESH_PLATFORMS, skipping."
+            echo "on=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/checkout@v4
+        if: steps.enabled.outputs.on == 'true'
+
+      - name: Is it time today?
+        id: when
+        if: steps.enabled.outputs.on == 'true'
+        env:
+          REFRESH_SEED: ${{ secrets.REFRESH_SEED }}
+          WINDOW_START_HOUR: ${{ vars.WINDOW_START_HOUR }}
+          WINDOW_END_HOUR: ${{ vars.WINDOW_END_HOUR }}
+          FORCE_RUN: ${{ inputs.force }}
+        run: python3 -m refresh.schedule "${{ matrix.platform }}"
+
+      - name: Already done today?
+        id: done
+        if: steps.when.outputs.due == 'true' && inputs.force != true
+        uses: actions/cache/restore@v4
+        with:
+          path: .refresh-done
+          key: refresh-done-${{ matrix.platform }}-${{ steps.when.outputs.date }}
+          lookup-only: true
+
+      - name: Decide
+        id: go
+        if: steps.when.outputs.due == 'true'
+        run: |
+          if [[ "${{ inputs.force }}" == "true" || "${{ steps.done.outputs.cache-hit }}" != "true" ]]; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "Already refreshed today."
+          fi
+
+      - uses: actions/setup-python@v5
+        if: steps.go.outputs.run == 'true'
+        with:
+          python-version: "3.12"
+
+      - name: Cache Playwright browser
+        if: steps.go.outputs.run == 'true'
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-firefox-${{ runner.os }}-v1
+
+      - name: Install Playwright + Firefox
+        if: steps.go.outputs.run == 'true'
+        run: |
+          pip install --quiet "playwright>=1.40.0"
+          python -m playwright install --with-deps firefox
+
+      - name: Random wait inside the hour
+        if: steps.go.outputs.run == 'true' && inputs.force != true
+        run: |
+          delay=$(( RANDOM % 1500 ))
+          echo "Waiting ${delay}s"
+          sleep "$delay"
+
+      - name: Refresh profile
+        id: refresh
+        if: steps.go.outputs.run == 'true'
+        env:
+          NAUKRI_STATE: ${{ secrets.NAUKRI_STATE }}
+          LINKEDIN_STATE: ${{ secrets.LINKEDIN_STATE }}
+        run: |
+          set +e
+          python -m refresh.profile_refresh "${{ matrix.platform }}"
+          echo "code=$?" >> "$GITHUB_OUTPUT"
+
+      # One attempt per day, success or not: repeated failed logins every
+      # hour look far more suspicious than a single missed day.
+      - name: Mark today as done
+        if: steps.go.outputs.run == 'true'
+        run: mkdir -p .refresh-done && date -u > .refresh-done/stamp
+
+      - name: Save done marker
+        if: steps.go.outputs.run == 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: .refresh-done
+          key: refresh-done-${{ matrix.platform }}-${{ steps.when.outputs.date }}
+
+      - name: Report result
+        if: steps.go.outputs.run == 'true'
+        run: |
+          code="${{ steps.refresh.outputs.code }}"
+          if [[ "$code" == "0" ]]; then
+            echo "Profile refreshed."
+          elif [[ "$code" == "2" ]]; then
+            echo "::error::Session expired. Export a new session and update the secret (see GITHUB_ACTIONS_SETUP.md)."
+            exit 1
+          else
+            echo "::error::Refresh failed (exit $code). See the log above."
+            exit 1
+          fi
