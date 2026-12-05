@@ -13,6 +13,8 @@ import json
 import logging
 import re
 import shutil
+import sqlite3
+import tempfile
 from datetime import datetime
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -56,7 +58,40 @@ def _session_marker(platform: str) -> Path:
     return _cookie_path(platform)
 
 
+# Cookie that only exists while logged in, per persistent-profile portal.
+LOGIN_COOKIES = {"linkedin": "li_at"}
+
+
+def _profile_has_login(platform: str) -> bool:
+    """True if the Firefox profile holds the portal's login cookie.
+
+    The profile folder also appears after a search without logging in, so
+    its existence alone does not mean the portal is connected. The cookie
+    database is copied first because Firefox locks it while running.
+    """
+    db = _session_marker(platform)
+    if not db.is_file():
+        return False
+    with tempfile.TemporaryDirectory() as tmp:
+        copy = Path(tmp) / "cookies.sqlite"
+        try:
+            shutil.copyfile(db, copy)
+            conn = sqlite3.connect(str(copy))
+            try:
+                row = conn.execute(
+                    "SELECT 1 FROM moz_cookies WHERE name = ? AND value != '' LIMIT 1",
+                    (LOGIN_COOKIES.get(platform, ""),),
+                ).fetchone()
+            finally:
+                conn.close()
+        except (OSError, sqlite3.Error):
+            return False
+    return row is not None
+
+
 def is_connected(platform: str) -> bool:
+    if platform in PERSISTENT_PROFILE_PLATFORMS:
+        return _profile_has_login(platform)
     return _session_marker(platform).is_file()
 
 
@@ -65,13 +100,14 @@ def portals_state() -> list[dict[str, Any]]:
     out = []
     for platform in SUPPORTED_PLATFORMS:
         marker = _session_marker(platform)
+        connected = is_connected(platform)
         out.append({
             "id": platform,
             "name": PORTAL_NAMES.get(platform, platform.title()),
-            "connected": marker.is_file(),
+            "connected": connected,
             "connected_at": (
                 datetime.fromtimestamp(marker.stat().st_mtime).strftime("%d %b %Y, %H:%M")
-                if marker.is_file() else None
+                if connected else None
             ),
             "in_search": platform in cfg.platforms,
             "refresh_supported": platform in refresh_local.REFRESH_PLATFORMS,

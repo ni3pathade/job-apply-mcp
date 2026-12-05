@@ -27,7 +27,6 @@ if str(PROJECT_ROOT) not in sys.path:
 
 from config import load_config
 from tools.apply import apply_job, bulk_apply
-from tools.profile import PROFILE
 from tools.search import filter_jobs, search_jobs
 from tools.session import SUPPORTED_PLATFORMS, interactive_login
 from tools.tracker import get_application_summary

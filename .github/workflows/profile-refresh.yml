@@ -42,13 +42,21 @@ jobs:
         id: enabled
         env:
           PLATFORMS: ${{ vars.REFRESH_PLATFORMS || 'naukri,linkedin' }}
+          HAS_NAUKRI: ${{ secrets.NAUKRI_STATE != '' }}
+          HAS_LINKEDIN: ${{ secrets.LINKEDIN_STATE != '' }}
         run: |
           list=",${PLATFORMS// /},"
-          if [[ "$list" == *",${{ matrix.platform }},"* ]]; then
-            echo "on=true" >> "$GITHUB_OUTPUT"
-          else
+          has="HAS_${{ matrix.platform }}"; has="${has^^}"
+          if [[ "$list" != *",${{ matrix.platform }},"* ]]; then
             echo "${{ matrix.platform }} is not in REFRESH_PLATFORMS, skipping."
             echo "on=false" >> "$GITHUB_OUTPUT"
+          elif [[ "${!has}" != "true" ]]; then
+            # Not set up yet (e.g. the original repo, or a fresh fork): skip
+            # quietly instead of failing and emailing several times a day.
+            echo "No login secret for ${{ matrix.platform }} yet, skipping. See GITHUB_ACTIONS_SETUP.md."
+            echo "on=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "on=true" >> "$GITHUB_OUTPUT"
           fi
 
       - uses: actions/checkout@v4

@@ -456,6 +456,8 @@ All your data stays local. **Nothing is sent anywhere except the job portals you
 | LinkedIn: `No Easy Apply button — external apply, skipped` | Either genuinely an external-apply job, or LinkedIn changed its markup — check `_apply_linkedin` in `tools/apply.py` |
 | LinkedIn: `Easy Apply modal did not open in time` | Page rendered slowly, or the apply-flow container changed; retry first (failed jobs are retryable) |
 | `BrowserType.launch_persistent_context: Timeout` | Stale lock from a browser that didn't close cleanly — delete `~/.job-apply-mcp/browser-profiles/linkedin/parent.lock` |
+| Hirist, Instahyre, Wellfound or Glassdoor return 0 jobs | These portals hide jobs or block automated browsers until you log in. Connect them first (dashboard → Portals) |
+| Claude Desktop shows no tools / `Server has no attribute list_tools` | Install the 1.x MCP library: `pip install "mcp>=1.0.0,<2"` (already pinned in `requirements.txt`) |
 | Few LinkedIn candidates despite many results | Expected — LinkedIn serves ~11 cards per search and the title gate is strict. Use Naukri for volume |
 
 ---
