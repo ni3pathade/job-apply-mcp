@@ -1,10 +1,15 @@
-# Daily profile refresh on GitHub Actions
+# Profile refresh on GitHub Actions
+
+> Prefer running everything on your own computer? Use the dashboard instead:
+> double-click `start.bat` (see README). It has the same refresh schedule.
 
 Recruiters on Naukri and LinkedIn see recently updated profiles first. This
 workflow keeps your profile "recently updated" without you doing anything:
 
-- Once a day, at a **random time** (different every day, different for each
-  portal), it opens your profile.
+- **Three times a day**, around **10:00, 15:00 and 19:00** India time, it opens
+  your profile. Each time lands at a random minute up to 40 minutes either
+  side, re-drawn every day and different for each portal, so it never runs at
+  a fixed time.
 - It changes your **headline** slightly (adds a full stop at the end, or removes
   one), saves, waits 1–3 minutes, then puts the **original headline back** and
   saves again. Your profile looks exactly the same afterwards, but the portal
@@ -70,8 +75,8 @@ Remove-Item secrets_out\*_state.txt
 | Variable | Default | Meaning |
 |---|---|---|
 | `REFRESH_PLATFORMS` | `naukri,linkedin` | Which portals to refresh, e.g. `naukri` only |
-| `WINDOW_START_HOUR` | `9` | Earliest hour (India time, 0–23) |
-| `WINDOW_END_HOUR` | `21` | Latest hour (India time, 0–23) |
+| `REFRESH_SLOTS` | `10:00,15:00,19:00` | Times of day (India time) to refresh around |
+| `JITTER_MINUTES` | `40` | How far (±) from each time the refresh may land |
 
 ## 5. Test it
 
@@ -83,8 +88,8 @@ its own every day.
 
 ## When something goes wrong
 
-GitHub emails you when a run fails. Each portal is tried at most **once a
-day**, even when it fails, so a problem never causes repeated logins.
+GitHub emails you when a run fails. Each time slot is tried at most **once**,
+even when it fails, so a problem never causes repeated logins.
 
 | Message in the log | What to do |
 |---|---|

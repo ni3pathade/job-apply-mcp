@@ -20,10 +20,12 @@ Exit codes: 0 done, 2 session expired / needs re-login, 1 other failure.
 from __future__ import annotations
 
 import asyncio
+import logging
 import os
 import random
 import re
 import sys
+from pathlib import Path
 
 from playwright.async_api import Locator, Page, async_playwright
 
@@ -41,8 +43,11 @@ class StepFailed(Exception):
     """The page did not look like expected (the site may have changed)."""
 
 
+logger = logging.getLogger("refresh")
+
+
 def log(message: str) -> None:
-    print(message, flush=True)
+    logger.info(message)
 
 
 def toggled(text: str) -> str:
@@ -246,7 +251,75 @@ async def run(platform: str) -> int:
             await browser.close()
 
 
+async def _refresh_page(platform: str, page: Page) -> int:
+    try:
+        await REFRESHERS[platform](page)
+        return 0
+    except SessionExpired as exc:
+        log(f"{platform}: session expired, {exc}. Connect the portal again.")
+        return 2
+    except StepFailed as exc:
+        log(f"{platform}: {exc}. The site layout may have changed.")
+        return 1
+    except Exception as exc:  # noqa: BLE001
+        log(f"{platform}: {type(exc).__name__}: {str(exc).splitlines()[0][:200]}")
+        return 1
+
+
+async def run_local(platform: str, headless: bool = True) -> int:
+    """Refresh using the login saved on this computer by the dashboard / run.py.
+
+    Naukri uses the saved cookie jar (and writes back the refreshed cookies);
+    LinkedIn uses the persistent Firefox profile, like search and apply do.
+    """
+    # Imported here so GitHub Actions does not need the rest of the project.
+    from config import get_user_agent
+    from tools.session import (
+        BROWSER_PROFILES_DIR, has_session, load_cookies, save_cookies_from_context,
+    )
+
+    if platform not in REFRESHERS:
+        raise ValueError(f"unsupported platform {platform}")
+
+    async with async_playwright() as pw:
+        if platform == "linkedin":
+            profile_dir = BROWSER_PROFILES_DIR / "linkedin"
+            if not Path(profile_dir).is_dir():
+                log("linkedin: not connected yet")
+                return 2
+            context = await pw.firefox.launch_persistent_context(
+                str(profile_dir), headless=headless,
+                viewport={"width": 1366, "height": 768},
+                locale="en-IN", timezone_id="Asia/Kolkata",
+            )
+            try:
+                page = context.pages[0] if context.pages else await context.new_page()
+                return await _refresh_page(platform, page)
+            finally:
+                await context.close()
+
+        if not has_session(platform):
+            log(f"{platform}: not connected yet")
+            return 2
+        browser = await pw.firefox.launch(headless=headless)
+        try:
+            context = await browser.new_context(
+                user_agent=get_user_agent(),
+                viewport={"width": 1366, "height": 768},
+                locale="en-IN", timezone_id="Asia/Kolkata",
+            )
+            await load_cookies(context, platform)
+            page = await context.new_page()
+            code = await _refresh_page(platform, page)
+            if code == 0:
+                await save_cookies_from_context(context, platform)
+            return code
+        finally:
+            await browser.close()
+
+
 def main() -> None:
+    logging.basicConfig(level=logging.INFO, format="%(message)s", stream=sys.stdout)
     if len(sys.argv) != 2 or sys.argv[1] not in REFRESHERS:
         sys.exit(f"usage: python -m refresh.profile_refresh {{{'|'.join(REFRESHERS)}}}")
     sys.exit(asyncio.run(run(sys.argv[1])))

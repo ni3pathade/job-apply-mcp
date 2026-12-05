@@ -6,8 +6,27 @@ A Model Context Protocol (MCP) server that searches, filters, and applies to job
 
 Originally built for a **DevOps / MLOps** profile, but works for **any role** by editing the config.
 
-> **New:** daily profile refresh for Naukri and LinkedIn on GitHub Actions, at a
-> random time each day. See [GITHUB_ACTIONS_SETUP.md](GITHUB_ACTIONS_SETUP.md).
+## Easiest way: the dashboard (Windows)
+
+1. Install [Python 3.10+](https://www.python.org/downloads/) (tick "Add to PATH").
+2. Double-click **`start.bat`**. The first run installs everything (a few
+   minutes), then your browser opens the dashboard at `http://127.0.0.1:5310`.
+   On macOS/Linux: set up the venv as below and run `python app.py`.
+
+In the dashboard:
+
+| Tab | What it does |
+|---|---|
+| **Portals** | Pick which of the 9 portals to use, and **Connect** each one (a browser opens, you log in once) |
+| **My profile** | Your details, resume upload, keywords, skills and the answers used to fill application forms. Several profiles (e.g. backend / data engineer) |
+| **Find & apply** | Search the chosen portals, see jobs ranked by match with your profile, tick the ones you want, **Preview** or **Apply** |
+| **Applications** | Everything applied to so far |
+| **Profile refresh** | Keeps Naukri and LinkedIn "recently updated": three times a day around 10:00, 15:00 and 19:00 (random minute each day), the headline gets a tiny edit that is then undone |
+| **Activity** | Live log of every login, search, application and refresh |
+
+Everything runs on your computer and stays there. Keep the dashboard window
+open: the profile refresh only runs while it is. To refresh from GitHub's
+servers instead (no PC needed), see [GITHUB_ACTIONS_SETUP.md](GITHUB_ACTIONS_SETUP.md).
 
 ---
 

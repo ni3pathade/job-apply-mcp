@@ -1,9 +1,11 @@
-# Refreshes the Naukri and LinkedIn profiles once a day at a random time.
+# Refreshes the Naukri and LinkedIn profiles three times a day, around
+# 10:00, 15:00 and 19:00 India time, at a random minute each time.
 #
-# The workflow wakes up every hour. For each portal, refresh/schedule.py works
-# out today's random time (from the private REFRESH_SEED secret) and the first
-# run after that time does the refresh. A cache entry then marks the portal as
-# done for the day, so it is tried at most once per day, even if it fails.
+# The workflow wakes up every 30 minutes. For each portal, refresh/schedule.py
+# works out today's random time for each slot (from the private REFRESH_SEED
+# secret) and the first run after that time does the refresh. A cache entry
+# then marks that slot as done, so each slot is tried at most once, even if it
+# fails.
 #
 # Setup: see GITHUB_ACTIONS_SETUP.md.
 
@@ -11,11 +13,11 @@ name: Daily profile refresh
 
 on:
   schedule:
-    - cron: "23 * * * *"
+    - cron: "7,37 * * * *"
   workflow_dispatch:
     inputs:
       force:
-        description: "Run now, ignoring today's random time and the once-a-day limit"
+        description: "Run now, ignoring the schedule"
         type: boolean
         default: false
 
@@ -57,18 +59,18 @@ jobs:
         if: steps.enabled.outputs.on == 'true'
         env:
           REFRESH_SEED: ${{ secrets.REFRESH_SEED }}
-          WINDOW_START_HOUR: ${{ vars.WINDOW_START_HOUR }}
-          WINDOW_END_HOUR: ${{ vars.WINDOW_END_HOUR }}
+          REFRESH_SLOTS: ${{ vars.REFRESH_SLOTS }}
+          JITTER_MINUTES: ${{ vars.JITTER_MINUTES }}
           FORCE_RUN: ${{ inputs.force }}
         run: python3 -m refresh.schedule "${{ matrix.platform }}"
 
-      - name: Already done today?
+      - name: Slot already done?
         id: done
         if: steps.when.outputs.due == 'true' && inputs.force != true
         uses: actions/cache/restore@v4
         with:
           path: .refresh-done
-          key: refresh-done-${{ matrix.platform }}-${{ steps.when.outputs.date }}
+          key: refresh-done-${{ matrix.platform }}-${{ steps.when.outputs.date }}-${{ steps.when.outputs.slot }}
           lookup-only: true
 
       - name: Decide
@@ -78,7 +80,7 @@ jobs:
           if [[ "${{ inputs.force }}" == "true" || "${{ steps.done.outputs.cache-hit }}" != "true" ]]; then
             echo "run=true" >> "$GITHUB_OUTPUT"
           else
-            echo "Already refreshed today."
+            echo "Slot ${{ steps.when.outputs.slot }} already refreshed."
           fi
 
       - uses: actions/setup-python@v5
@@ -99,10 +101,10 @@ jobs:
           pip install --quiet "playwright>=1.40.0"
           python -m playwright install --with-deps firefox
 
-      - name: Random wait inside the hour
+      - name: Small random wait
         if: steps.go.outputs.run == 'true' && inputs.force != true
         run: |
-          delay=$(( RANDOM % 1500 ))
+          delay=$(( RANDOM % 720 ))
           echo "Waiting ${delay}s"
           sleep "$delay"
 
@@ -117,9 +119,9 @@ jobs:
           python -m refresh.profile_refresh "${{ matrix.platform }}"
           echo "code=$?" >> "$GITHUB_OUTPUT"
 
-      # One attempt per day, success or not: repeated failed logins every
-      # hour look far more suspicious than a single missed day.
-      - name: Mark today as done
+      # One attempt per slot, success or not: repeated failed logins every
+      # half hour look far more suspicious than a single missed refresh.
+      - name: Mark slot as done
         if: steps.go.outputs.run == 'true'
         run: mkdir -p .refresh-done && date -u > .refresh-done/stamp
 
@@ -128,7 +130,7 @@ jobs:
         uses: actions/cache/save@v4
         with:
           path: .refresh-done
-          key: refresh-done-${{ matrix.platform }}-${{ steps.when.outputs.date }}
+          key: refresh-done-${{ matrix.platform }}-${{ steps.when.outputs.date }}-${{ steps.when.outputs.slot }}
 
       - name: Report result
         if: steps.go.outputs.run == 'true'

@@ -1,0 +1,483 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Job Apply</title>
+<style>
+  :root {
+    --bg: #f6f7f9; --panel: #fff; --ink: #1c2330; --muted: #667085; --line: #e4e7ec;
+    --accent: #2457d6; --accent-soft: #e8eefc; --ok: #12805c; --ok-soft: #e3f4ec;
+    --warn: #b54708; --warn-soft: #fdf0e1; --bad: #c0362c; --bad-soft: #fbe9e7;
+    --radius: 10px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #12151b; --panel: #1a1f27; --ink: #e6e9ef; --muted: #98a2b3; --line: #2b313c;
+      --accent: #7aa2ff; --accent-soft: #1f2a44; --ok: #4ccf9a; --ok-soft: #15302a;
+      --warn: #f5a35c; --warn-soft: #34261a; --bad: #ff8a80; --bad-soft: #3a1f1d;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 14px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+         background: var(--bg); color: var(--ink); }
+  header { display: flex; align-items: center; gap: 24px; padding: 14px 28px;
+           background: var(--panel); border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 5; }
+  header h1 { font-size: 16px; margin: 0; white-space: nowrap; }
+  nav { display: flex; gap: 4px; flex-wrap: wrap; }
+  nav button { border: 0; background: none; color: var(--muted); padding: 7px 12px; border-radius: 8px;
+               font: inherit; cursor: pointer; }
+  nav button.active { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+  #busy { margin-left: auto; font-size: 13px; color: var(--muted); white-space: nowrap;
+          overflow: hidden; text-overflow: ellipsis; max-width: 40%; }
+  #busy b { color: var(--accent); }
+  main { max-width: 1180px; margin: 0 auto; padding: 24px 28px 60px; }
+  section { display: none; } section.active { display: block; }
+  h2 { font-size: 20px; margin: 0 0 4px; } .lead { color: var(--muted); margin: 0 0 20px; }
+  h3 { font-size: 14px; margin: 0 0 12px; }
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius);
+           padding: 18px 20px; margin-bottom: 16px; }
+  .grid { display: grid; gap: 14px; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); }
+  .portal { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius);
+            padding: 16px; display: flex; flex-direction: column; gap: 10px; }
+  .portal .top { display: flex; justify-content: space-between; align-items: center; }
+  .portal .name { font-weight: 600; font-size: 15px; }
+  .pill { font-size: 12px; padding: 2px 9px; border-radius: 99px; background: var(--line); color: var(--muted); white-space: nowrap; }
+  .pill.ok { background: var(--ok-soft); color: var(--ok); }
+  .pill.warn { background: var(--warn-soft); color: var(--warn); }
+  .pill.bad { background: var(--bad-soft); color: var(--bad); }
+  .pill.info { background: var(--accent-soft); color: var(--accent); }
+  .meta { color: var(--muted); font-size: 12px; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  button.btn { font: inherit; border: 1px solid var(--line); background: var(--panel); color: var(--ink);
+               padding: 7px 13px; border-radius: 8px; cursor: pointer; }
+  button.btn:hover { border-color: var(--muted); }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  button.danger { color: var(--bad); }
+  button:disabled { opacity: .5; cursor: default; }
+  label.check { display: inline-flex; gap: 6px; align-items: center; cursor: pointer; }
+  .form { display: grid; gap: 12px 16px; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }
+  .form .wide { grid-column: 1 / -1; }
+  .field label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 4px; }
+  input[type=text], input[type=number], input[type=email], select, textarea {
+    width: 100%; font: inherit; color: var(--ink); background: var(--bg); border: 1px solid var(--line);
+    border-radius: 8px; padding: 7px 10px; }
+  textarea { min-height: 62px; resize: vertical; }
+  .hint { font-size: 12px; color: var(--muted); margin-top: 3px; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th { text-align: left; color: var(--muted); font-weight: 500; padding: 8px; border-bottom: 1px solid var(--line); }
+  td { padding: 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  td a { color: var(--accent); text-decoration: none; }
+  .score { font-variant-numeric: tabular-nums; font-weight: 600; }
+  .empty { color: var(--muted); padding: 24px; text-align: center; }
+  .slots { display: flex; gap: 8px; flex-wrap: wrap; }
+  .slot { border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; font-variant-numeric: tabular-nums; }
+  .slot.done { background: var(--ok-soft); border-color: transparent; color: var(--ok); }
+  .task { display: flex; gap: 12px; align-items: baseline; padding: 10px 0; border-bottom: 1px solid var(--line); cursor: pointer; }
+  .task:last-child { border-bottom: 0; }
+  .task .t { flex: 1; } .task .l { color: var(--muted); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 520px; }
+  pre.log { background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 12px;
+            max-height: 420px; overflow: auto; font-size: 12px; white-space: pre-wrap; margin: 0; }
+  #toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: var(--ink); color: var(--bg);
+           padding: 10px 16px; border-radius: 8px; opacity: 0; transition: opacity .2s; pointer-events: none; max-width: 80%; }
+  #toast.show { opacity: 1; }
+  .split { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  @media (max-width: 800px) { .split { grid-template-columns: 1fr; } header { flex-wrap: wrap; } }
+  .note { background: var(--warn-soft); color: var(--warn); border-radius: 8px; padding: 10px 12px; font-size: 13px; margin-bottom: 14px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Job Apply</h1>
+  <nav id="tabs">
+    <button data-tab="portals" class="active">Portals</button>
+    <button data-tab="profile">My profile</button>
+    <button data-tab="jobs">Find &amp; apply</button>
+    <button data-tab="applications">Applications</button>
+    <button data-tab="refresh">Profile refresh</button>
+    <button data-tab="activity">Activity</button>
+  </nav>
+  <div id="busy"></div>
+</header>
+
+<main>
+  <!-- Portals -->
+  <section id="portals" class="active">
+    <h2>Job portals</h2>
+    <p class="lead">Connect the portals you use. <b>Connect</b> opens a browser window: log in there (password or OTP) within 2 minutes and the login is saved on this computer.</p>
+    <div class="grid" id="portal-grid"></div>
+  </section>
+
+  <!-- Profile -->
+  <section id="profile">
+    <h2>My profile</h2>
+    <p class="lead">Used to pick matching jobs and to answer application questions. Saved on this computer only.</p>
+    <div class="panel">
+      <h3>Profile</h3>
+      <div class="row">
+        <select id="pf-active" style="max-width:240px"></select>
+        <button class="btn" id="pf-new">New profile…</button>
+        <span class="meta">Keep one profile per kind of role, each with its own resume and keywords.</span>
+      </div>
+    </div>
+    <div class="panel">
+      <h3>Resume</h3>
+      <div class="row">
+        <span id="pf-resume" class="meta"></span>
+        <input type="file" id="pf-resume-file" accept=".pdf,.doc,.docx" hidden>
+        <button class="btn" onclick="document.getElementById('pf-resume-file').click()">Upload resume</button>
+      </div>
+    </div>
+    <form id="pf-form">
+      <div class="panel">
+        <h3>About you</h3>
+        <div class="form">
+          <div class="field"><label>Full name</label><input type="text" name="name"></div>
+          <div class="field"><label>Email</label><input type="email" name="email"></div>
+          <div class="field"><label>Phone</label><input type="text" name="phone"></div>
+          <div class="field"><label>Location</label><input type="text" name="location"></div>
+          <div class="field"><label>Total experience (years)</label><input type="number" name="experience_years" min="0" step="1"></div>
+        </div>
+      </div>
+      <div class="panel">
+        <h3>Jobs you want</h3>
+        <div class="form">
+          <div class="field wide"><label>Search keywords</label><textarea name="lists.default_search_keywords"></textarea><div class="hint">Comma separated. One search per keyword.</div></div>
+          <div class="field wide"><label>Target job titles</label><textarea name="lists.target_roles"></textarea></div>
+          <div class="field wide"><label>Title must contain one of</label><textarea name="lists.title_must_contain"></textarea><div class="hint">Jobs whose title has none of these words are skipped.</div></div>
+          <div class="field wide"><label>Your skills</label><textarea name="lists.skills"></textarea></div>
+          <div class="field wide"><label>Skip jobs mentioning</label><textarea name="lists.avoid_keywords"></textarea></div>
+          <div class="field wide"><label>Never apply to these companies</label><textarea name="autofill.avoid_companies"></textarea></div>
+        </div>
+      </div>
+      <div class="panel">
+        <h3>Answers for application forms</h3>
+        <div class="form">
+          <div class="field"><label>Current CTC (LPA)</label><input type="text" name="autofill.current_ctc"></div>
+          <div class="field"><label>Expected CTC (LPA)</label><input type="text" name="autofill.expected_ctc"></div>
+          <div class="field"><label>Notice period</label><input type="text" name="autofill.notice_period"></div>
+          <div class="field"><label>Total experience (answer)</label><input type="text" name="autofill.total_experience"></div>
+          <div class="field"><label>Current status</label><input type="text" name="autofill.current_status"></div>
+          <div class="field"><label>Last working day</label><input type="text" name="autofill.last_working_day"></div>
+          <div class="field"><label>Gender</label><input type="text" name="autofill.gender"></div>
+          <div class="field"><label>Date of birth</label><input type="text" name="autofill.date_of_birth" placeholder="DD/MM/YYYY"></div>
+          <div class="field"><label>Primary cloud</label><input type="text" name="autofill.primary_cloud"></div>
+          <div class="field"><label>OK with contract / C2H</label><input type="text" name="autofill.contract_based"></div>
+          <div class="field"><label>Willing to relocate</label><input type="text" name="autofill.willing_to_relocate"></div>
+          <div class="field"><label>Willing to work onsite</label><input type="text" name="autofill.willing_to_work_onsite"></div>
+          <div class="field wide"><label>Preferred locations</label><textarea name="autofill.preferred_locations"></textarea></div>
+          <div class="field wide"><label>Years per skill</label><textarea name="autofill.experience"></textarea><div class="hint">Like <code>python=5, sql=4, aws=2</code>. A skill missing here is answered as 0 years.</div></div>
+          <div class="field wide"><label>Certifications you hold</label><textarea name="autofill.certifications"></textarea></div>
+        </div>
+      </div>
+      <div class="row"><button class="btn primary" type="submit">Save profile</button></div>
+    </form>
+  </section>
+
+  <!-- Jobs -->
+  <section id="jobs">
+    <h2>Find &amp; apply</h2>
+    <p class="lead">Searches the portals you pick, keeps jobs that match your profile, and applies only to the ones you tick.</p>
+    <div class="panel">
+      <div class="form">
+        <div class="field wide"><label>Portals</label><div class="row" id="sr-portals"></div></div>
+        <div class="field wide"><label>Keywords</label><input type="text" id="sr-keywords" placeholder="Leave empty to use your profile's keywords"></div>
+        <div class="field"><label>Location</label><input type="text" id="sr-location" value="India"></div>
+        <div class="field"><label>Posted within</label>
+          <select id="sr-days"><option value="1">1 day</option><option value="3">3 days</option><option value="7" selected>7 days</option><option value="15">15 days</option><option value="30">30 days</option></select></div>
+        <div class="field"><label>Minimum match</label>
+          <select id="sr-score"><option value="0.15">Loose</option><option value="0.25" selected>Normal</option><option value="0.4">Strict</option></select></div>
+        <div class="field"><label>&nbsp;</label><label class="check"><input type="checkbox" id="sr-jd"> Read full descriptions (slower, better match)</label></div>
+      </div>
+      <div class="row" style="margin-top:14px"><button class="btn primary" id="sr-go">Search</button><span class="meta" id="sr-info"></span></div>
+    </div>
+    <div class="panel">
+      <div class="row" style="justify-content:space-between;margin-bottom:10px">
+        <h3 style="margin:0">Results</h3>
+        <div class="row">
+          <label class="check meta">Max per company <input type="number" id="ap-cap" value="2" min="0" style="width:60px"></label>
+          <button class="btn" id="ap-preview">Preview selected</button>
+          <button class="btn primary" id="ap-real">Apply to selected</button>
+        </div>
+      </div>
+      <div id="sr-results"><div class="empty">No search yet.</div></div>
+    </div>
+  </section>
+
+  <!-- Applications -->
+  <section id="applications">
+    <h2>Applications</h2>
+    <p class="lead">Every application is recorded so the same job is never applied to twice.</p>
+    <div class="panel">
+      <div class="row" style="margin-bottom:10px">
+        <select id="ap-days" style="max-width:160px"><option value="7">Last 7 days</option><option value="30" selected>Last 30 days</option><option value="90">Last 90 days</option><option value="3650">All time</option></select>
+        <span class="meta" id="ap-count"></span>
+      </div>
+      <div id="ap-table"></div>
+    </div>
+  </section>
+
+  <!-- Refresh -->
+  <section id="refresh">
+    <h2>Profile refresh</h2>
+    <p class="lead">Recruiters see recently updated profiles first. Three times a day, around the times below but at a different minute each day, the headline gets a small edit and is then put back, so the portal marks your profile as updated. Only the headline is touched. Runs while this dashboard is open.</p>
+    <div class="split">
+      <div class="panel">
+        <h3>Settings</h3>
+        <div class="row" style="margin-bottom:12px"><label class="check"><input type="checkbox" id="rf-enabled"> <b>Refresh automatically</b></label></div>
+        <div class="row" style="margin-bottom:12px" id="rf-platforms"></div>
+        <div class="form">
+          <div class="field"><label>Times (India time)</label><input type="text" id="rf-slots"><div class="hint">Comma separated, e.g. 10:00, 15:00, 19:00</div></div>
+          <div class="field"><label>Random spread (± minutes)</label><input type="number" id="rf-jitter" min="0" max="120"></div>
+        </div>
+        <div class="row" style="margin-top:14px"><button class="btn primary" id="rf-save">Save</button></div>
+      </div>
+      <div class="panel">
+        <h3>Today <span class="meta" id="rf-now"></span></h3>
+        <div id="rf-plan"></div>
+      </div>
+    </div>
+    <div class="panel">
+      <h3>Recent refreshes</h3>
+      <div id="rf-history"></div>
+    </div>
+  </section>
+
+  <!-- Activity -->
+  <section id="activity">
+    <h2>Activity</h2>
+    <p class="lead">Logins, searches, applications and refreshes run one at a time. Click one to see its log.</p>
+    <div class="split">
+      <div class="panel"><div id="tasks"></div></div>
+      <div class="panel"><h3 id="log-title">Log</h3><pre class="log" id="log">Pick an item on the left.</pre></div>
+    </div>
+  </section>
+</main>
+<div id="toast"></div>
+
+<script>
+const $ = (s) => document.querySelector(s);
+const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+let state = null, profile = null, selectedTask = null;
+const selected = new Set();
+
+function toast(msg) { const t = $("#toast"); t.textContent = msg; t.classList.add("show"); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove("show"), 3500); }
+
+async function api(path, body) {
+  const opts = body === undefined ? {} : { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) };
+  const res = await fetch(path, opts);
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || res.statusText);
+  return data;
+}
+async function act(path, body, okMsg) {
+  try { const r = await api(path, body); if (okMsg) toast(okMsg); await refreshState(); return r; }
+  catch (e) { toast(e.message); }
+}
+
+// ---- tabs
+document.querySelectorAll("#tabs button").forEach((b) => b.onclick = () => showTab(b.dataset.tab));
+function showTab(name) {
+  document.querySelectorAll("#tabs button").forEach((b) => b.classList.toggle("active", b.dataset.tab === name));
+  document.querySelectorAll("main section").forEach((s) => s.classList.toggle("active", s.id === name));
+  if (name === "profile") loadProfile();
+  if (name === "applications") loadApplications();
+}
+
+// ---- state polling
+async function refreshState() {
+  try { state = await api("/api/state"); } catch { return; }
+  renderBusy(); renderPortals(); renderSearchPortals(); renderRefresh(); renderTasks(); renderResults();
+}
+setInterval(refreshState, 3000);
+
+function renderBusy() {
+  const running = state.tasks.find((t) => t.status === "running");
+  const queued = state.tasks.filter((t) => t.status === "queued").length;
+  $("#busy").innerHTML = running ? `<b>● ${esc(running.title)}</b> ${esc(running.last_line.slice(10, 80))}${queued ? ` · ${queued} waiting` : ""}` : "Idle";
+}
+
+// ---- portals
+function renderPortals() {
+  $("#portal-grid").innerHTML = state.portals.map((p) => `
+    <div class="portal">
+      <div class="top"><span class="name">${esc(p.name)}</span>
+        <span class="pill ${p.connected ? "ok" : ""}">${p.connected ? "Connected" : "Not connected"}</span></div>
+      <div class="meta">${p.connected ? "Saved " + esc(p.connected_at) : "Log in once to use it"}${p.refresh_supported ? " · supports profile refresh" : ""}</div>
+      <label class="check"><input type="checkbox" data-search="${p.id}" ${p.in_search ? "checked" : ""}> Use in job search</label>
+      <div class="row">
+        <button class="btn ${p.connected ? "" : "primary"}" data-connect="${p.id}">${p.connected ? "Reconnect" : "Connect"}</button>
+        ${p.connected ? `<button class="btn danger" data-disconnect="${p.id}">Disconnect</button>` : ""}
+      </div>
+    </div>`).join("");
+}
+$("#portal-grid").addEventListener("click", async (e) => {
+  const c = e.target.dataset.connect, d = e.target.dataset.disconnect;
+  if (c) act("/api/portals/connect", { platform: c }, "A browser window is opening. Log in within 2 minutes.");
+  if (d && confirm("Remove the saved login for " + d + " from this computer?")) act("/api/portals/disconnect", { platform: d }, "Disconnected");
+});
+$("#portal-grid").addEventListener("change", (e) => {
+  if (!e.target.dataset.search) return;
+  const on = [...document.querySelectorAll("[data-search]")].filter((x) => x.checked).map((x) => x.dataset.search);
+  act("/api/portals/search", { platforms: on }, "Saved");
+});
+
+// ---- profile
+async function loadProfile() {
+  profile = await api("/api/profile");
+  $("#pf-active").innerHTML = profile.profiles.map((n) => `<option ${n === profile.active_profile ? "selected" : ""}>${esc(n)}</option>`).join("");
+  $("#pf-resume").innerHTML = profile.resume_path
+    ? `${esc(profile.resume_path)} <span class="pill ${profile.resume_exists ? "ok" : "bad"}">${profile.resume_exists ? "found" : "file missing"}</span>`
+    : `<span class="pill bad">No resume yet</span>`;
+  const f = $("#pf-form");
+  for (const el of f.elements) {
+    if (!el.name) continue;
+    const [a, b] = el.name.split(".");
+    let v = b ? profile[a][b] : profile[a];
+    if (b === "experience") v = Object.entries(v || {}).map(([k, y]) => `${k}=${y}`).join(", ");
+    else if (Array.isArray(v)) v = v.join(", ");
+    el.value = v ?? "";
+  }
+}
+$("#pf-form").onsubmit = (e) => {
+  e.preventDefault();
+  const body = { lists: {}, autofill: {}, active_profile: $("#pf-active").value };
+  for (const el of e.target.elements) {
+    if (!el.name) continue;
+    const [a, b] = el.name.split(".");
+    if (b) body[a][b] = el.value; else body[a] = el.value;
+  }
+  act("/api/profile", body, "Profile saved").then(loadProfile);
+};
+$("#pf-active").onchange = (e) => act("/api/profile/switch", { name: e.target.value }, "Switched profile").then(loadProfile);
+$("#pf-new").onclick = () => {
+  const name = prompt("Name for the new profile (e.g. data_engineer). It starts as a copy of the current one.");
+  if (name) act("/api/profile/switch", { name, copy_from: $("#pf-active").value }, "Profile created").then(loadProfile);
+};
+$("#pf-resume-file").onchange = (e) => {
+  const file = e.target.files[0]; if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => act("/api/resume", { filename: file.name, data: reader.result.split(",")[1] }, "Resume uploaded").then(loadProfile);
+  reader.readAsDataURL(file); e.target.value = "";
+};
+
+// ---- search
+let portalsRendered = "";
+function renderSearchPortals() {
+  const key = JSON.stringify(state.portals.map((p) => [p.id, p.connected, p.in_search]));
+  if (key === portalsRendered) return; portalsRendered = key;
+  $("#sr-portals").innerHTML = state.portals.map((p) =>
+    `<label class="check"><input type="checkbox" value="${p.id}" ${p.in_search ? "checked" : ""}> ${esc(p.name)}${p.connected ? "" : ' <span class="pill warn">not connected</span>'}</label>`).join("");
+}
+$("#sr-go").onclick = () => {
+  const platforms = [...document.querySelectorAll("#sr-portals input:checked")].map((x) => x.value);
+  act("/api/search", { platforms, keywords: $("#sr-keywords").value, location: $("#sr-location").value,
+    days: $("#sr-days").value, min_score: $("#sr-score").value, fetch_jd: $("#sr-jd").checked },
+    "Search started. Browser windows will open while it runs.");
+};
+let resultsKey = "";
+function renderResults() {
+  const s = state.search;
+  $("#sr-info").textContent = s.when ? `Last search ${s.when}: ${s.total} found, ${s.jobs.length} match your profile` : "";
+  const key = JSON.stringify(s.jobs.map((j) => [j.apply_url, j.already_applied])) + s.when;
+  if (key === resultsKey) return; resultsKey = key;
+  if (!s.jobs.length) { $("#sr-results").innerHTML = `<div class="empty">${s.when ? "Nothing matched. Try more keywords, more days or a looser match." : "No search yet."}</div>`; return; }
+  for (const u of [...selected]) if (!s.jobs.some((j) => j.apply_url === u && !j.already_applied)) selected.delete(u);
+  $("#sr-results").innerHTML = `<table><thead><tr>
+      <th><input type="checkbox" id="sel-all"></th><th>Match</th><th>Job</th><th>Location</th><th>Posted</th><th>Portal</th></tr></thead><tbody>` +
+    s.jobs.map((j) => `<tr>
+      <td>${j.already_applied ? '<span class="pill ok">applied</span>' : `<input type="checkbox" data-url="${esc(j.apply_url)}" ${selected.has(j.apply_url) ? "checked" : ""}>`}</td>
+      <td class="score">${Math.round((j.match_score || 0) * 100)}%</td>
+      <td><a href="${esc(j.apply_url)}" target="_blank" rel="noopener">${esc(j.title)}</a><div class="meta">${esc(j.company)}${j.salary ? " · " + esc(j.salary) : ""}</div></td>
+      <td>${esc(j.location)}</td>
+      <td>${j.posted_days_ago >= 0 ? j.posted_days_ago + "d ago" : "—"}</td>
+      <td>${esc(j.platform)}</td></tr>`).join("") + "</tbody></table>";
+}
+$("#sr-results").addEventListener("change", (e) => {
+  if (e.target.id === "sel-all") {
+    document.querySelectorAll("#sr-results [data-url]").forEach((c) => { c.checked = e.target.checked; c.checked ? selected.add(c.dataset.url) : selected.delete(c.dataset.url); });
+  } else if (e.target.dataset.url) {
+    e.target.checked ? selected.add(e.target.dataset.url) : selected.delete(e.target.dataset.url);
+  }
+});
+function applySelected(dry) {
+  if (!selected.size) return toast("Tick the jobs to apply to first");
+  if (!dry && !confirm(`Submit real applications to ${selected.size} job(s)? Applications cannot be withdrawn.`)) return;
+  act("/api/apply", { urls: [...selected], dry_run: dry, max_per_company: $("#ap-cap").value },
+    dry ? "Preview started (nothing is submitted)" : "Applying. Watch progress in Activity.");
+}
+$("#ap-preview").onclick = () => applySelected(true);
+$("#ap-real").onclick = () => applySelected(false);
+
+// ---- applications
+async function loadApplications() {
+  const { applications } = await api("/api/applications?days=" + $("#ap-days").value);
+  $("#ap-count").textContent = `${applications.length} application(s)`;
+  $("#ap-table").innerHTML = applications.length ? `<table><thead><tr><th>When</th><th>Job</th><th>Portal</th><th>Status</th><th>Match</th></tr></thead><tbody>` +
+    applications.map((a) => `<tr><td>${esc(new Date(a.applied_at).toLocaleString())}</td>
+      <td><a href="${esc(a.job_url)}" target="_blank" rel="noopener">${esc(a.job_title)}</a><div class="meta">${esc(a.company)}</div></td>
+      <td>${esc(a.platform)}</td><td><span class="pill ${a.status === "applied" ? "ok" : a.status === "failed" ? "bad" : "info"}">${esc(a.status)}</span></td>
+      <td class="score">${a.match_score != null ? Math.round(a.match_score * 100) + "%" : "—"}</td></tr>`).join("") + "</tbody></table>"
+    : `<div class="empty">No applications in this period.</div>`;
+}
+$("#ap-days").onchange = loadApplications;
+
+// ---- refresh
+let refreshFormFilled = false;
+function renderRefresh() {
+  const r = state.refresh;
+  if (!refreshFormFilled) {
+    $("#rf-enabled").checked = r.enabled; $("#rf-slots").value = r.slots; $("#rf-jitter").value = r.jitter;
+    $("#rf-platforms").innerHTML = ["naukri", "linkedin"].map((p) =>
+      `<label class="check"><input type="checkbox" value="${p}" ${r.platforms.includes(p) ? "checked" : ""}> ${p === "naukri" ? "Naukri" : "LinkedIn"}</label>`).join("");
+    refreshFormFilled = true;
+  }
+  $("#rf-now").textContent = `· ${r.today}, now ${r.now} IST`;
+  $("#rf-plan").innerHTML = ["naukri", "linkedin"].map((p) => {
+    const on = r.enabled && r.platforms.includes(p);
+    const status = !r.connected[p] ? '<span class="pill warn">not connected</span>' : on ? '<span class="pill ok">on</span>' : '<span class="pill">off</span>';
+    return `<div style="margin-bottom:14px"><div class="row" style="justify-content:space-between;margin-bottom:6px">
+      <b>${p === "naukri" ? "Naukri" : "LinkedIn"}</b> ${status}
+      <button class="btn" data-refresh-now="${p}" ${r.connected[p] ? "" : "disabled"}>Refresh now</button></div>
+      <div class="slots">${r.plans[p].map((s) => `<span class="slot ${s.done ? "done" : ""}">${s.done ? "✓ " : ""}${s.time}</span>`).join("")}</div></div>`;
+  }).join("") + '<div class="meta">Exact times are re-drawn every day.</div>';
+  $("#rf-history").innerHTML = r.history.length ? `<table><thead><tr><th>When</th><th>Portal</th><th>Slot</th><th>Result</th></tr></thead><tbody>` +
+    r.history.map((h) => `<tr><td>${esc(h.time)}</td><td>${esc(h.platform)}</td><td>${h.slot === "manual" ? "manual" : esc(h.slot.slice(0, 2) + ":" + h.slot.slice(2))}</td>
+      <td><span class="pill ${h.ok ? "ok" : "bad"}">${esc(h.result)}</span></td></tr>`).join("") + "</tbody></table>"
+    : `<div class="empty">No refreshes yet.</div>`;
+}
+$("#rf-plan").addEventListener("click", (e) => {
+  const p = e.target.dataset.refreshNow;
+  if (p) act("/api/refresh/run", { platform: p }, "Refresh queued");
+});
+$("#rf-save").onclick = () => act("/api/refresh/settings", {
+  enabled: $("#rf-enabled").checked, slots: $("#rf-slots").value, jitter: $("#rf-jitter").value,
+  platforms: [...document.querySelectorAll("#rf-platforms input:checked")].map((x) => x.value),
+}, "Saved");
+
+// ---- activity
+function renderTasks() {
+  $("#tasks").innerHTML = state.tasks.length ? state.tasks.map((t) => `
+    <div class="task" data-task="${t.id}">
+      <span class="pill ${{ running: "info", done: "ok", failed: "bad", queued: "" }[t.status]}">${t.status}</span>
+      <div class="t"><div>${esc(t.title)}</div><div class="l">${esc(t.error || t.last_line)}</div></div>
+      <span class="meta">${esc((t.started || t.created).slice(11, 16))}</span></div>`).join("")
+    : `<div class="empty">Nothing yet.</div>`;
+  if (selectedTask) showTask(selectedTask, true);
+}
+$("#tasks").addEventListener("click", (e) => { const el = e.target.closest("[data-task]"); if (el) showTask(+el.dataset.task); });
+async function showTask(id, quiet) {
+  selectedTask = id;
+  try {
+    const t = await api("/api/task/" + id);
+    $("#log-title").textContent = t.title;
+    const pre = $("#log"), atBottom = pre.scrollTop + pre.clientHeight >= pre.scrollHeight - 10;
+    pre.textContent = (t.log.join("\n") || "(no output yet)") + (t.result ? "\n\nResult: " + JSON.stringify(t.result, null, 2) : "");
+    if (atBottom || !quiet) pre.scrollTop = pre.scrollHeight;
+  } catch { /* task dropped */ }
+}
+
+refreshState();
+</script>
+</body>
+</html>

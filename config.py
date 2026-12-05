@@ -248,13 +248,16 @@ class AppConfig:
 
     @property
     def resume_exists(self) -> bool:
-        path = Path(self.resume_path).expanduser()
-        if not path.is_absolute():
-            path = PROJECT_DIR / path
-        return path.is_file()
+        raw = self.profile.get("resume_path", "")
+        return bool(raw) and Path(self.resolved_resume_path()).is_file()
 
     def resolved_resume_path(self) -> str:
-        path = Path(self.resume_path).expanduser()
+        # Read the stored value directly: going through the resume_path
+        # property here would call this method again forever.
+        raw = self.profile.get("resume_path", "")
+        if not raw:
+            return ""
+        path = Path(raw).expanduser()
         if not path.is_absolute():
             path = PROJECT_DIR / path
         return str(path.resolve())
